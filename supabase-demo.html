@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Supabase Posts</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        .box {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        textarea {
+            min-height: 100px;
+            font-family: Arial, sans-serif;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px 5px 5px 0;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        #status {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .post {
+            background: #f9f9f9;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid #4CAF50;
+        }
+        .post h3 {
+            margin: 0 0 10px 0;
+        }
+        .post p {
+            margin: 0 0 10px 0;
+            color: #666;
+        }
+        .post-info {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+        }
+        .delete-btn {
+            background: #f44336;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        #message {
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>📝 Supabase Posts</h1>
+        
+        <div id="status">Loading...</div>
+
+        <h2>Create Post</h2>
+        <input type="text" id="title" placeholder="Title">
+        <textarea id="content" placeholder="Content"></textarea>
+        <button id="createBtn">Create Post</button>
+        <div id="message"></div>
+
+        <hr style="margin: 30px 0; border: 1px solid #ddd;">
+
+        <h2>All Posts</h2>
+        <button id="refreshBtn">Refresh</button>
+        <div id="posts">Loading...</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+    console.log('=== SCRIPT IS RUNNING ===');
+
+    // Wait for everything to load
+    window.addEventListener('load', function() {
+        console.log('=== PAGE FULLY LOADED ===');
+
+        // Check if Supabase loaded
+        if (!window.supabase) {
+            console.error('❌ Supabase library did not load!');
+            document.getElementById('status').className = 'error';
+            document.getElementById('status').textContent = '❌ Supabase library failed to load. Check internet connection.';
+            return;
+        }
+
+        console.log('✅ Supabase library loaded');
+
+        // YOUR CREDENTIALS - UPDATE THESE!
+        var SUPABASE_URL = 'https://mkmyehblyxbylhfvcdjt.supabase.co';
+        var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rbXllaGJseXhieWxoZnZjZGp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgyMDcwMDAsImV4cCI6MjA4Mzc4MzAwMH0.DwEqZ5dpgFooZjSJTThYFHF8FoIsN-fFye57-qDOLcY';  // UPDATE THIS!
+
+        console.log('URL:', SUPABASE_URL);
+        console.log('Key set:', SUPABASE_KEY !== 'YOUR_SUPABASE_ANON_KEY_HERE');
+
+        // Get elements
+        var statusDiv = document.getElementById('status');
+        var titleInput = document.getElementById('title');
+        var contentInput = document.getElementById('content');
+        var createBtn = document.getElementById('createBtn');
+        var messageDiv = document.getElementById('message');
+        var refreshBtn = document.getElementById('refreshBtn');
+        var postsDiv = document.getElementById('posts');
+
+        console.log('Elements found');
+
+        // Initialize Supabase
+        var supabase = null;
+
+        if (SUPABASE_KEY === 'YOUR_SUPABASE_ANON_KEY_HERE') {
+            console.error('Credentials not set!');
+            statusDiv.className = 'error';
+            statusDiv.textContent = '❌ Update SUPABASE_KEY in the code!';
+        } else {
+            console.log('Creating Supabase client...');
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            console.log('✅ Supabase created');
+            statusDiv.className = 'success';
+            statusDiv.textContent = '✅ Connected to Supabase';
+        }
+
+        // Load posts function
+        function loadPosts() {
+            console.log('>>> LOAD POSTS CALLED <<<');
+            postsDiv.innerHTML = 'Loading...';
+
+            if (!supabase) {
+                postsDiv.innerHTML = 'Supabase not connected';
+                return;
+            }
+
+            supabase.from('posts').select('*').order('created_at', { ascending: false })
+                .then(function(result) {
+                    console.log('Result:', result);
+
+                    if (result.error) {
+                        console.error('Error:', result.error);
+                        postsDiv.innerHTML = 'Error: ' + result.error.message;
+                        return;
+                    }
+
+                    var posts = result.data;
+                    console.log('Posts:', posts);
+
+                    if (!posts || posts.length === 0) {
+                        postsDiv.innerHTML = 'No posts yet';
+                        return;
+                    }
+
+                    var html = '';
+                    for (var i = 0; i < posts.length; i++) {
+                        var post = posts[i];
+                        html += '<div class="post">';
+                        html += '<h3>' + escapeHtml(post.title) + '</h3>';
+                        html += '<p>' + escapeHtml(post.content) + '</p>';
+                        html += '<div class="post-info">ID: ' + post.id + ' | ' + new Date(post.created_at).toLocaleString() + '</div>';
+                        html += '<button class="delete-btn" onclick="deletePost(' + post.id + ')">Delete</button>';
+                        html += '</div>';
+                    }
+                    postsDiv.innerHTML = html;
+                    console.log('Displayed', posts.length, 'posts');
+                });
+        }
+
+        // Create post function
+        function createPostFunc() {
+            console.log('>>> CREATE POST CALLED <<<');
+
+            var title = titleInput.value.trim();
+            var content = contentInput.value.trim();
+
+            console.log('Title:', title);
+            console.log('Content:', content);
+
+            if (!title || !content) {
+                messageDiv.className = 'error';
+                messageDiv.textContent = 'Fill in both fields!';
+                return;
+            }
+
+            if (!supabase) {
+                messageDiv.className = 'error';
+                messageDiv.textContent = 'Supabase not connected';
+                return;
+            }
+
+            supabase.from('posts').insert([{ title: title, content: content }]).select()
+                .then(function(result) {
+                    console.log('Insert result:', result);
+
+                    if (result.error) {
+                        console.error('Error:', result.error);
+                        messageDiv.className = 'error';
+                        messageDiv.textContent = 'Error: ' + result.error.message;
+                        return;
+                    }
+
+                    console.log('Created:', result.data);
+                    messageDiv.className = 'success';
+                    messageDiv.textContent = '✅ Post created!';
+
+                    titleInput.value = '';
+                    contentInput.value = '';
+
+                    setTimeout(function() {
+                        messageDiv.textContent = '';
+                        messageDiv.className = '';
+                    }, 3000);
+
+                    loadPosts();
+                });
+        }
+
+        // Delete post function  
+        window.deletePost = function(id) {
+            console.log('>>> DELETE POST CALLED <<<', id);
+
+            if (!confirm('Delete this post?')) {
+                return;
+            }
+
+            if (!supabase) {
+                alert('Supabase not connected');
+                return;
+            }
+
+            supabase.from('posts').delete().eq('id', id)
+                .then(function(result) {
+                    console.log('Delete result:', result);
+
+                    if (result.error) {
+                        console.error('Error:', result.error);
+                        alert('Error: ' + result.error.message);
+                        return;
+                    }
+
+                    console.log('Deleted');
+                    loadPosts();
+                });
+        };
+
+        // Helper
+        function escapeHtml(text) {
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Attach events
+        console.log('Attaching click handlers...');
+
+        createBtn.onclick = function() {
+            console.log('>>> CREATE BUTTON CLICKED <<<');
+            createPostFunc();
+        };
+
+        refreshBtn.onclick = function() {
+            console.log('>>> REFRESH BUTTON CLICKED <<<');
+            loadPosts();
+        };
+
+        console.log('✅ Click handlers attached');
+
+        // Initial load
+        if (supabase) {
+            loadPosts();
+        }
+
+        console.log('=== INITIALIZATION COMPLETE ===');
+    });
+</script>
+</body>
+</html>
